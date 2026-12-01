@@ -1,0 +1,28 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "RetrieveFromKnowledgeBase",
+      "Effect": "Allow",
+      "Action": "bedrock:Retrieve",
+      "Resource": "arn:aws:bedrock:__REGION__:__ACCOUNT_ID__:knowledge-base/__KB_ID__"
+    },
+    {
+      "Sid": "InvokeAnswerModelProfile",
+      "Effect": "Allow",
+      "Action": "bedrock:InvokeModel",
+      "Resource": "arn:aws:bedrock:__REGION__:__ACCOUNT_ID__:inference-profile/__MODEL_ID__"
+    },
+    {
+      "Sid": "InvokeAnswerModelThroughProfile",
+      "Effect": "Allow",
+      "Action": "bedrock:InvokeModel",
+      "Resource": "arn:aws:bedrock:*::foundation-model/__FOUNDATION_MODEL_ID__",
+      "Condition": {
+        "StringLike": {
+          "bedrock:InferenceProfileArn": "arn:aws:bedrock:__REGION__:__ACCOUNT_ID__:inference-profile/__MODEL_ID__"
+        }
+      }
+    }
+  ]
+}

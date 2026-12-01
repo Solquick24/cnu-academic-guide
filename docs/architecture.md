@@ -32,8 +32,29 @@ Lambda cnu-guide-chat-api (Python 3.12, arm64)
 - 실행 역할 CnuGuide-ChatApiRole에는 위 버킷, 테이블, 로그 그룹에만 권한을 줬다.
 - /chat은 아직 고정된 임시 답변을 돌려주고 질문을 대화 로그에 저장한다.
 
+## 3주차 구현 범위 (RAG MVP)
+
+```
+브라우저 -- HTTPS --> CloudFront (OAC) --> S3 cnu-guide-web-<계정ID> (index.html, config.js)
+   |
+   '-- POST /chat (CORS: CloudFront 주소만) --> API Gateway HTTP API (통합 제한 29초)
+                                                  |
+                                                  v
+                                     Lambda cnu-guide-chat-api (256MB, 29초)
+                                       1) bedrock:Retrieve  --> 지식 기반 cnu-guide-kb (상위 5개 청크)
+                                       2) bedrock:InvokeModel (Converse) --> Claude 추론 프로필
+                                       3) dynamodb:PutItem  --> CnuGuide-ChatLogs (질문, 답변, 출처, 지연 시간)
+
+S3 cnu-guide-docs-<계정ID>/raw/*.pdf + *.metadata.json
+   '-- 동기화(수집 작업) --> Titan Text Embeddings V2 (1024차원) --> S3 Vectors cnu-guide-index (cosine)
+```
+
+- 검색과 생성을 나눠서(Retrieve 후 Converse) 호출한다. 검색 결과를 그대로 출처 목록으로 돌려줄 수 있고, 실패했을 때 어느 단계인지 바로 알 수 있다.
+- 답변 프롬프트는 검색한 문서 조각 안에서만 답하고, 근거 문서 번호를 [n]으로 붙이고, 문서에 없으면 모른다고 하게 했다.
+- 검색 결과가 없으면 모델을 부르지 않는다.
+- 지식 기반 역할(CnuGuide-KbRole)은 임베딩 모델 호출, raw/ 읽기, 이 인덱스 쓰기만 할 수 있다. Chat API 역할에는 이 지식 기반 검색과 지정한 추론 프로필 호출만 더했다.
+
 ## 다음 주차에 붙일 것
 
-- Bedrock 지식 기반 생성, S3 문서 버킷을 데이터 소스로 연결, 실행 역할에 bedrock:Retrieve 권한 추가
-- /chat에서 RetrieveAndGenerate 호출로 교체
-- CloudFront + S3 채팅 화면, WAF 연결
+- 장학 공지, 최신 학기 수강신청 계획 등 문서 추가와 EventBridge Scheduler 수집 Lambda
+- WAF 연결, 대화 로그 기반 답변 품질 점검

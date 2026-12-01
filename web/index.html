@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CNU 학사 길잡이</title>
+<style>
+  :root {
+    --bg: #f4f6fa;
+    --panel: #ffffff;
+    --ink: #1b2430;
+    --muted: #5b6676;
+    --line: #dde3ec;
+    --accent: #1f4e9c;
+    --accent-soft: #e8eef9;
+    --warn: #a2401a;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 15px/1.6 "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
+  }
+  header { background: var(--accent); color: #fff; }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 0 20px; }
+  header .wrap { display: flex; align-items: baseline; gap: 14px; padding-top: 18px; padding-bottom: 18px; }
+  header h1 { margin: 0; font-size: 21px; letter-spacing: -0.3px; }
+  header p { margin: 0; font-size: 13px; opacity: .85; }
+  main .wrap { padding-top: 22px; padding-bottom: 40px; }
+  .ask { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
+  .ask form { display: flex; gap: 10px; }
+  .ask textarea {
+    flex: 1; resize: vertical; min-height: 52px; max-height: 180px; padding: 12px 14px;
+    border: 1px solid var(--line); border-radius: 10px; font: inherit; color: inherit;
+  }
+  .ask textarea:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+  .ask button {
+    min-width: 92px; border: 0; border-radius: 10px; background: var(--accent); color: #fff;
+    font: inherit; font-weight: 600; cursor: pointer;
+  }
+  .ask button:disabled { opacity: .55; cursor: progress; }
+  .samples { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .samples span { font-size: 13px; color: var(--muted); margin-right: 2px; align-self: center; }
+  .samples button {
+    border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 5px 12px;
+    font: inherit; font-size: 13px; color: var(--ink); cursor: pointer;
+  }
+  .samples button:hover { border-color: var(--accent); color: var(--accent); }
+  .meta-line { margin-top: 8px; font-size: 12px; color: var(--muted); }
+  #thread { margin-top: 20px; display: flex; flex-direction: column; gap: 18px; }
+  .turn { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+  .q { padding: 14px 18px; background: var(--accent-soft); font-weight: 600; }
+  .q small { display: block; font-weight: 400; color: var(--muted); font-size: 12px; }
+  .a { padding: 16px 18px; white-space: normal; }
+  .a p { margin: 0 0 10px; }
+  .a ul, .a ol { margin: 0 0 10px; padding-left: 22px; }
+  .a .cite {
+    display: inline-block; min-width: 20px; padding: 0 5px; margin: 0 1px; border-radius: 6px;
+    background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 700;
+    text-align: center; text-decoration: none; vertical-align: 1px;
+  }
+  .a .err { color: var(--warn); }
+  .loading { color: var(--muted); }
+  .loading::after { content: ""; animation: dots 1.2s steps(4) infinite; }
+  @keyframes dots { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75% { content: "..."; } }
+  .sources { border-top: 1px solid var(--line); padding: 12px 18px 16px; }
+  .sources h3 { margin: 0 0 8px; font-size: 13px; color: var(--muted); font-weight: 600; }
+  .src { padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 8px; }
+  .src:target { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+  .src-head { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: baseline; font-size: 13px; }
+  .src-head b { color: var(--accent); }
+  .src-head a { color: var(--ink); }
+  .badge { font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 0 6px; }
+  .src p { margin: 6px 0 0; font-size: 12.5px; color: var(--muted); }
+  footer { text-align: center; font-size: 12px; color: var(--muted); padding: 0 20px 28px; }
+  @media (max-width: 560px) {
+    header .wrap { flex-direction: column; gap: 2px; }
+    .ask form { flex-direction: column; }
+    .ask button { min-height: 44px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>CNU 학사 길잡이</h1>
+    <p>충남대학교 학사·수강·졸업요건 문서를 찾아 근거와 함께 답합니다</p>
+  </div>
+</header>
+<main>
+  <div class="wrap">
+    <section class="ask">
+      <form id="ask-form">
+        <textarea id="question" maxlength="500" placeholder="예: 재수강은 어떤 성적부터 할 수 있나요?" required></textarea>
+        <button id="send" type="submit">질문하기</button>
+      </form>
+      <div class="samples" id="samples">
+        <span>대표 질문</span>
+      </div>
+      <div class="meta-line" id="status">학사 문서에서 찾은 내용만으로 답하며, 출처 번호를 누르면 근거 문서로 이동합니다.</div>
+    </section>
+    <div id="thread" aria-live="polite"></div>
+  </div>
+</main>
+<footer>클라우드 아키텍처 실습 과제 MVP · 답변은 참고용이며 최종 기준은 학교 공지와 소속 학과 안내를 따릅니다</footer>
+<script src="config.js"></script>
+<script>
+(function () {
+  "use strict";
+  var API = (window.APP_CONFIG && window.APP_CONFIG.apiBase || "").replace(/\/$/, "");
+  var SAMPLES = [
+    "졸업하려면 몇 학점을 들어야 하나요?",
+    "한 학기에 최대 몇 학점까지 수강신청할 수 있나요?",
+    "재수강은 어떤 성적부터 할 수 있고 최고 성적은 얼마인가요?",
+    "교양은 몇 학점을 들어야 하나요?",
+    "학식 메뉴 알려줘"
+  ];
+  var form = document.getElementById("ask-form");
+  var input = document.getElementById("question");
+  var send = document.getElementById("send");
+  var thread = document.getElementById("thread");
+  var turnNo = 0;
+
+  function sessionId() {
+    var key = "cnuGuideSession", id = null;
+    try { id = sessionStorage.getItem(key); } catch (e) { /* 저장소를 못 쓰면 매번 새로 만든다 */ }
+    if (!id) {
+      id = "web-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
+      try { sessionStorage.setItem(key, id); } catch (e) {}
+    }
+    return id;
+  }
+  var SID = sessionId();
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  // 답변의 줄바꿈, 목록, 굵게, [n] 출처 표시만 간단히 바꾼다 (HTML은 먼저 이스케이프한다)
+  function renderAnswer(text, turn, maxIndex) {
+    var lines = esc(text).split(/\n/);
+    var html = "", list = null;
+    function closeList() { if (list) { html += "</" + list + ">"; list = null; } }
+    lines.forEach(function (raw) {
+      var line = raw.trim();
+      var m;
+      if (!line) { closeList(); return; }
+      if ((m = line.match(/^[-*•]\s+(.*)$/))) {
+        if (list !== "ul") { closeList(); html += "<ul>"; list = "ul"; }
+        html += "<li>" + inline(m[1]) + "</li>";
+      } else if ((m = line.match(/^\d+[.)]\s+(.*)$/))) {
+        if (list !== "ol") { closeList(); html += "<ol>"; list = "ol"; }
+        html += "<li>" + inline(m[1]) + "</li>";
+      } else {
+        closeList();
+        html += "<p>" + inline(line.replace(/^#+\s*/, "")) + "</p>";
+      }
+    });
+    closeList();
+    return html;
+    function inline(s) {
+      return s
+        .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+        .replace(/\[(\d{1,2})\]/g, function (all, n) {
+          return Number(n) >= 1 && Number(n) <= maxIndex
+            ? '<a class="cite" href="#t' + turn + "-s" + n + '">' + n + "</a>"
+            : all;
+        });
+    }
+  }
+
+  function renderSources(sources, turn) {
+    if (!sources || !sources.length) return "";
+    var html = '<div class="sources"><h3>검색된 근거 문서 ' + sources.length + "건</h3>";
+    sources.forEach(function (s) {
+      var title = esc(s.title || "문서");
+      if (s.url && /^https:\/\//.test(s.url)) {
+        title = '<a href="' + esc(s.url) + '" target="_blank" rel="noopener">' + title + "</a>";
+      }
+      html += '<div class="src" id="t' + turn + "-s" + s.index + '"><div class="src-head"><b>[' + s.index + "]</b>" + title +
+        (s.page ? '<span class="badge">p.' + esc(s.page) + "</span>" : "") +
+        (s.category ? '<span class="badge">' + esc(s.category) + "</span>" : "") +
+        '<span class="badge">관련도 ' + Number(s.score || 0).toFixed(2) + "</span></div>" +
+        "<p>" + esc(s.snippet || "") + "</p></div>";
+    });
+    return html + "</div>";
+  }
+
+  function ask(question) {
+    turnNo += 1;
+    var turn = turnNo;
+    var el = document.createElement("article");
+    el.className = "turn";
+    el.innerHTML = '<div class="q">' + esc(question) + '</div><div class="a"><span class="loading">학사 문서를 찾고 답변을 만드는 중</span></div>';
+    thread.insertBefore(el, thread.firstChild);
+    send.disabled = true;
+    var t0 = performance.now();
+
+    fetch(API + "/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sessionId: SID, question: question })
+    })
+      .then(function (res) {
+        return res.json().catch(function () { return {}; }).then(function (data) { return { ok: res.ok, status: res.status, data: data }; });
+      })
+      .then(function (r) {
+        var a = el.querySelector(".a");
+        if (!r.ok) {
+          a.innerHTML = '<p class="err">오류 ' + r.status + ": " + esc(r.data.error || "요청을 처리하지 못했습니다.") +
+            (r.data.code ? " (" + esc(r.data.stage || "") + " " + esc(r.data.code) + ")" : "") + "</p>";
+          return;
+        }
+        var d = r.data;
+        var sources = d.sources || [];
+        a.innerHTML = renderAnswer(d.answer || "", turn, sources.length);
+        a.insertAdjacentHTML("afterend", renderSources(sources, turn));
+        var secs = ((d.latencyMs || (performance.now() - t0)) / 1000).toFixed(1);
+        el.querySelector(".q").insertAdjacentHTML("beforeend", "<small>응답 " + secs + "초 · 근거 " + sources.length + "건</small>");
+      })
+      .catch(function (err) {
+        el.querySelector(".a").innerHTML = '<p class="err">서버에 연결하지 못했습니다: ' + esc(err.message) + "</p>";
+      })
+      .then(function () { send.disabled = false; });
+  }
+
+  SAMPLES.forEach(function (q) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.textContent = q;
+    b.addEventListener("click", function () { input.value = q; ask(q); });
+    document.getElementById("samples").appendChild(b);
+  });
+
+  form.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var q = input.value.trim();
+    if (q && !send.disabled) ask(q);
+  });
+  input.addEventListener("keydown", function (e) {
+    if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); }
+  });
+
+  if (!API) document.getElementById("status").textContent = "config.js에 API 주소가 없습니다.";
+})();
+</script>
+</body>
+</html>

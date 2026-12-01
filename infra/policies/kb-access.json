@@ -1,0 +1,37 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "EmbedWithTitanV2",
+      "Effect": "Allow",
+      "Action": "bedrock:InvokeModel",
+      "Resource": "arn:aws:bedrock:__REGION__::foundation-model/__EMBED_MODEL_ID__"
+    },
+    {
+      "Sid": "ListRawDocs",
+      "Effect": "Allow",
+      "Action": "s3:ListBucket",
+      "Resource": "arn:aws:s3:::__DOCS_BUCKET__",
+      "Condition": { "StringEquals": { "aws:ResourceAccount": "__ACCOUNT_ID__" } }
+    },
+    {
+      "Sid": "ReadRawDocs",
+      "Effect": "Allow",
+      "Action": "s3:GetObject",
+      "Resource": "arn:aws:s3:::__DOCS_BUCKET__/raw/*",
+      "Condition": { "StringEquals": { "aws:ResourceAccount": "__ACCOUNT_ID__" } }
+    },
+    {
+      "Sid": "WriteVectorIndex",
+      "Effect": "Allow",
+      "Action": [
+        "s3vectors:PutVectors",
+        "s3vectors:GetVectors",
+        "s3vectors:DeleteVectors",
+        "s3vectors:QueryVectors",
+        "s3vectors:GetIndex"
+      ],
+      "Resource": "__INDEX_ARN__"
+    }
+  ]
+}
