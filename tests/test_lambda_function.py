@@ -106,6 +106,18 @@ def test_chat_rag_answer_with_sources(fn):
     assert item["expiresAt"] > 0
 
 
+def test_chat_hides_uncited_sources(fn):
+    # 문서에 없는 질문이면 모델이 출처 번호를 달지 않으므로 출처 목록도 비운다
+    fn.bedrock_rt.converse.return_value = {
+        "output": {"message": {"content": [{"text": "제공된 학사 문서에서는 확인되지 않습니다."}]}},
+        "usage": {}, "stopReason": "end_turn"}
+    status, body = call(fn, "POST /chat", {"question": "학식 메뉴 알려줘"})
+    assert status == 200
+    assert body["sources"] == []
+    item = fn.table.put_item.call_args.kwargs["Item"]
+    assert item["sources"] == [] and item["retrievedCount"] == 1
+
+
 def test_chat_without_documents_skips_model(fn):
     fn.agent_rt.retrieve.return_value = {"retrievalResults": []}
     status, body = call(fn, "POST /chat", {"question": "학식 메뉴 알려줘"})

@@ -9,6 +9,7 @@ POST /chat   : 질문으로 Bedrock 지식 기반을 검색(Retrieve)하고, 검
 import base64
 import json
 import os
+import re
 import time
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -25,7 +26,7 @@ MODEL_ID = os.environ.get("MODEL_ID", "")
 TOP_K = int(os.environ.get("TOP_K", "5"))
 MAX_ANSWER_TOKENS = int(os.environ.get("MAX_ANSWER_TOKENS", "1200"))
 LOG_TTL_DAYS = int(os.environ.get("LOG_TTL_DAYS", "30"))
-APP_VERSION = os.environ.get("APP_VERSION", "0.2.0")
+APP_VERSION = os.environ.get("APP_VERSION", "0.2.1")
 MAX_QUESTION_LEN = 500
 SNIPPET_LEN = 220
 
@@ -45,7 +46,8 @@ SYSTEM_PROMPT = """너는 충남대학교 학사 안내 챗봇 'CNU 학사 길�
 3. 근거로 쓴 문서 번호를 해당 문장 끝에 [1], [2]처럼 붙인다. 없는 번호는 만들지 않는다.
 4. 입학년도(학번), 학과, 학기에 따라 기준이 다르면 어떤 조건의 기준인지 함께 밝힌다.
 5. 문서가 특정 학년도 기준이면 최신 기준은 공지로 다시 확인하라고 한 줄 덧붙인다.
-6. 핵심을 먼저 말하고 5~8문장 안으로 답한다. 항목이 여러 개면 짧은 목록을 쓴다."""
+6. 핵심을 먼저 말하고 5~8문장 안으로 답한다. 항목이 여러 개면 "- "로 시작하는 짧은 목록을 쓴다.
+7. 화면이 단순한 텍스트라서 마크다운 제목(#), 표(|), 인용(>), 이모지는 쓰지 않는다. 강조가 꼭 필요할 때만 **굵게**를 쓴다."""
 
 NO_DOC_ANSWER = (
     "질문과 관련된 내용을 학사 문서에서 찾지 못했습니다. "
@@ -151,6 +153,15 @@ def _build_prompt(question, sources):
     return "<documents>\n" + "\n".join(docs) + "\n</documents>\n\n질문: " + question
 
 
+CITATION = re.compile(r"\[(\d{1,2})\]")
+
+
+def cited_sources(answer, sources):
+    """답변 본문에서 [n]으로 인용한 출처만 남긴다. 인용이 없으면(문서에 없는 질문) 빈 목록이다."""
+    cited = {int(n) for n in CITATION.findall(answer)}
+    return [s for s in sources if s["index"] in cited]
+
+
 def generate(question, sources):
     try:
         resp = bedrock_rt.converse(
@@ -242,15 +253,17 @@ def chat(event):
                                "stage": exc.stage, "code": exc.code, "requestId": request_id})
     total_ms = int((time.monotonic() - started) * 1000)
 
-    public_sources = [{k: v for k, v in s.items() if k != "text"} for s in sources]
+    shown = cited_sources(answer, sources)
+    public_sources = [{k: v for k, v in s.items() if k != "text"} for s in shown]
     item = _log_item(session_id, "chat", question, answer, {
-        "sources": [f"[{s['index']}] {s['title']}" + (f" p.{s['page']}" if s["page"] else "") for s in sources],
+        "sources": [f"[{s['index']}] {s['title']}" + (f" p.{s['page']}" if s["page"] else "") for s in shown],
+        "retrievedCount": len(sources),
         "latencyMs": total_ms,
         "modelId": MODEL_ID,
     })
     table.put_item(Item=item)
     _log("chat_ok", requestId=request_id, sessionId=session_id, retrieveMs=retrieve_ms, totalMs=total_ms,
-         sourceCount=len(sources), topScore=sources[0]["score"] if sources else None,
+         sourceCount=len(sources), citedCount=len(shown), topScore=sources[0]["score"] if sources else None,
          inputTokens=usage.get("inputTokens"), outputTokens=usage.get("outputTokens"), stopReason=stop_reason)
 
     return _response(

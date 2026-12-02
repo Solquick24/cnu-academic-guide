@@ -16,7 +16,7 @@ cp "$ROOT_DIR/backend/chat_api/lambda_function.py" "$BUILD_DIR/"
 ROLE_ARN=$(aws iam get-role --role-name "$LAMBDA_ROLE" --query Role.Arn --output text)
 GIT_SHA=$(git -C "$ROOT_DIR" rev-parse --short HEAD 2>/dev/null || echo local)
 KB_ID="${KB_ID:-}"
-ENV_VARS="Variables={DOCS_BUCKET=$DOCS_BUCKET,CHAT_TABLE=$CHAT_TABLE,LOG_TTL_DAYS=30,APP_VERSION=0.2.0-$GIT_SHA,KB_ID=$KB_ID,MODEL_ID=$MODEL_ID,TOP_K=$TOP_K}"
+ENV_VARS="Variables={DOCS_BUCKET=$DOCS_BUCKET,CHAT_TABLE=$CHAT_TABLE,LOG_TTL_DAYS=30,APP_VERSION=0.2.1-$GIT_SHA,KB_ID=$KB_ID,MODEL_ID=$MODEL_ID,TOP_K=$TOP_K}"
 # 검색과 답변 생성을 합치면 10초를 넘길 수 있어서 API Gateway 한도(30초) 안쪽인 29초로 잡는다
 LAMBDA_TIMEOUT=29
 LAMBDA_MEMORY=256
@@ -41,7 +41,7 @@ if aws lambda get-function --function-name "$LAMBDA_NAME" >/dev/null 2>&1; then
   aws lambda update-function-configuration --function-name "$LAMBDA_NAME" \
     --timeout "$LAMBDA_TIMEOUT" --memory-size "$LAMBDA_MEMORY" --environment "$ENV_VARS" >/dev/null
   aws lambda wait function-updated-v2 --function-name "$LAMBDA_NAME"
-  echo "[Lambda] $LAMBDA_NAME 코드, 설정 갱신 (version 0.2.0-$GIT_SHA, ${LAMBDA_MEMORY}MB, ${LAMBDA_TIMEOUT}초)"
+  echo "[Lambda] $LAMBDA_NAME 코드, 설정 갱신 (version 0.2.1-$GIT_SHA, ${LAMBDA_MEMORY}MB, ${LAMBDA_TIMEOUT}초)"
 else
   # 방금 만든 IAM 역할은 전파에 몇 초 걸리므로 실패하면 다시 시도한다
   for i in 1 2 3 4 5 6; do
