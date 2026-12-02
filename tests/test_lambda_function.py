@@ -147,6 +147,15 @@ def test_chat_rejects_bad_input(fn, body):
     fn.agent_rt.retrieve.assert_not_called()
 
 
+def test_expand_query_adds_document_terms(fn):
+    q = fn.expand_query("한 학기에 최대 몇 학점까지 수강신청할 수 있나요?")
+    assert "기준학점" in q and q.startswith("한 학기에")
+    assert "재이수" in fn.expand_query("재수강은 어떤 성적부터 하나요?")
+    assert fn.expand_query("학식 메뉴 알려줘") == "학식 메뉴 알려줘"
+    call(fn, "POST /chat", {"question": "재수강 기준 알려줘"})
+    assert "재이수" in fn.agent_rt.retrieve.call_args.kwargs["retrievalQuery"]["text"]
+
+
 def test_unknown_route(fn):
     status, _ = call(fn, "DELETE /chat")
     assert status == 404

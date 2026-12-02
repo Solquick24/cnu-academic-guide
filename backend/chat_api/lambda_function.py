@@ -26,7 +26,7 @@ MODEL_ID = os.environ.get("MODEL_ID", "")
 TOP_K = int(os.environ.get("TOP_K", "5"))
 MAX_ANSWER_TOKENS = int(os.environ.get("MAX_ANSWER_TOKENS", "1200"))
 LOG_TTL_DAYS = int(os.environ.get("LOG_TTL_DAYS", "30"))
-APP_VERSION = os.environ.get("APP_VERSION", "0.2.1")
+APP_VERSION = os.environ.get("APP_VERSION", "0.2.2")
 MAX_QUESTION_LEN = 500
 SNIPPET_LEN = 220
 
@@ -53,6 +53,20 @@ NO_DOC_ANSWER = (
     "질문과 관련된 내용을 학사 문서에서 찾지 못했습니다. "
     "질문을 조금 더 구체적으로 바꿔 보시거나 소속 학과 사무실에 문의해 주세요."
 )
+
+
+# 학생이 쓰는 말과 학사 문서의 용어가 달라 검색이 빗나가는 경우를 보완한다.
+# 질문에 왼쪽 표현이 있으면 검색어 뒤에 문서 쪽 용어를 덧붙인다(답변 프롬프트의 질문은 그대로 둔다).
+TERM_HINTS = [
+    (re.compile(r"(최대|몇).{0,6}학점.{0,8}(수강|신청)|수강신청.{0,6}(학점|몇)"), "학기당 수강신청(이수) 기준학점 이수기준 학점"),
+    (re.compile(r"재수강"), "재이수"),
+    (re.compile(r"졸업.{0,6}학점"), "졸업학점 졸업이수학점"),
+]
+
+
+def expand_query(question):
+    extras = [terms for pattern, terms in TERM_HINTS if pattern.search(question)]
+    return question if not extras else f"{question} ({' '.join(extras)})"
 
 
 class UpstreamError(Exception):
@@ -133,7 +147,7 @@ def retrieve(question):
     try:
         resp = agent_rt.retrieve(
             knowledgeBaseId=KB_ID,
-            retrievalQuery={"text": question},
+            retrievalQuery={"text": expand_query(question)},
             retrievalConfiguration={"vectorSearchConfiguration": {"numberOfResults": TOP_K}},
         )
     except ClientError as exc:
