@@ -139,7 +139,7 @@
   }
 
   // 답변의 줄바꿈, 목록, 굵게, [n] 출처 표시만 간단히 바꾼다 (HTML은 먼저 이스케이프한다)
-  function renderAnswer(text, turn, maxIndex) {
+  function renderAnswer(text, turn, indexes) {
     var lines = esc(text).split(/\n/);
     var html = "", list = null;
     function closeList() { if (list) { html += "</" + list + ">"; list = null; } }
@@ -164,7 +164,8 @@
       return s
         .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
         .replace(/\[(\d{1,2})\]/g, function (all, n) {
-          return Number(n) >= 1 && Number(n) <= maxIndex
+          // 서버가 인용된 출처만 돌려주므로 번호가 1부터 연속이 아닐 수 있다(예: 1, 2, 4)
+          return indexes.indexOf(Number(n)) !== -1
             ? '<a class="cite" href="#t' + turn + "-s" + n + '">' + n + "</a>"
             : all;
         });
@@ -215,7 +216,7 @@
         }
         var d = r.data;
         var sources = d.sources || [];
-        a.innerHTML = renderAnswer(d.answer || "", turn, sources.length);
+        a.innerHTML = renderAnswer(d.answer || "", turn, sources.map(function (s) { return s.index; }));
         a.insertAdjacentHTML("afterend", renderSources(sources, turn));
         var secs = ((d.latencyMs || (performance.now() - t0)) / 1000).toFixed(1);
         el.querySelector(".q").insertAdjacentHTML("beforeend", "<small>응답 " + secs + "초 · 근거 " + sources.length + "건</small>");
