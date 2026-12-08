@@ -59,6 +59,7 @@ R, API, FN, TABLE = "$REGION", "$API_ID", "$LAMBDA_NAME", "$CHAT_TABLE"
 ACCOUNT, PREFIX = "$ACCOUNT_ID", "$ALARM_PREFIX"
 LAMBDA_LOG, ACCESS_LOG = "$LAMBDA_LOG_GROUP", "$ACCESS_LOG_GROUP"
 ENDPOINT = "${API_URL:-}"
+GEN, EMB = "$MODEL_ID", "arn:aws:bedrock:$REGION::foundation-model/$EMBED_MODEL_ID"
 
 def metric(x, y, title, metrics, stat="Sum", w=8, h=6, **extra):
     props = {"title": title, "region": R, "view": "timeSeries", "stat": stat, "period": 60, "metrics": metrics}
@@ -69,8 +70,8 @@ def logs(x, y, title, query, view="table", w=12, h=6):
     return {"type": "log", "x": x, "y": y, "width": w, "height": h,
             "properties": {"title": title, "region": R, "query": query, "view": view}}
 
-def search(i, expr):
-    return [{"expression": expr, "id": f"e{i}"}]
+def bedrock(name, model, label):
+    return ["AWS/Bedrock", name, "ModelId", model, {"label": label}]
 
 alarms = [f"arn:aws:cloudwatch:{R}:{ACCOUNT}:alarm:{PREFIX}-{n}"
           for n in ("Api-5xx", "Api-4xx-High", "Lambda-Errors", "Lambda-Duration-p95")]
@@ -89,7 +90,7 @@ w = [
         ["AWS/ApiGateway", "Latency", "ApiId", API, {"stat": "p50", "label": "Latency p50"}],
         ["AWS/ApiGateway", "Latency", "ApiId", API, {"stat": "p95", "label": "Latency p95"}],
         ["AWS/ApiGateway", "IntegrationLatency", "ApiId", API, {"stat": "p95", "label": "IntegrationLatency p95"}]],
-        stat="p95", annotations={"horizontal": [{"label": "통합 제한 29초", "value": 29000}]}),
+        stat="p95"),
     # Lambda
     metric(0, 9, "Lambda 호출, 오류, 스로틀", [
         ["AWS/Lambda", "Invocations", "FunctionName", FN, {"label": "호출"}],
@@ -99,17 +100,18 @@ w = [
         ["AWS/Lambda", "Duration", "FunctionName", FN, {"stat": "Average", "label": "평균"}],
         ["AWS/Lambda", "Duration", "FunctionName", FN, {"stat": "p95", "label": "p95"}],
         ["AWS/Lambda", "Duration", "FunctionName", FN, {"stat": "Maximum", "label": "최대"}]],
-        stat="Average", annotations={"horizontal": [{"label": "제한 시간 29초", "value": 29000}]}),
+        stat="Average"),
     metric(16, 9, "Lambda 동시 실행 수", [
         ["AWS/Lambda", "ConcurrentExecutions", "FunctionName", FN, {"label": "동시 실행(최대)"}]], stat="Maximum"),
-    # Bedrock (임베딩 모델과 답변 모델이 ModelId 별로 나뉘어 보인다)
-    metric(0, 15, "Bedrock 모델 호출 지연 (ms, 평균)",
-           [search(1, "SEARCH('{AWS/Bedrock,ModelId} MetricName=\"InvocationLatency\"', 'Average', 60)")], stat="Average"),
-    metric(8, 15, "Bedrock 호출 수, 스로틀, 오류",
-           [search(2, "SEARCH('{AWS/Bedrock,ModelId} MetricName=\"Invocations\"', 'Sum', 60)"),
-            search(3, "SEARCH('{AWS/Bedrock,ModelId} (MetricName=\"InvocationThrottles\" OR MetricName=\"InvocationClientErrors\" OR MetricName=\"InvocationServerErrors\")', 'Sum', 60)")]),
-    metric(16, 15, "Bedrock 입력, 출력 토큰",
-           [search(4, "SEARCH('{AWS/Bedrock,ModelId} (MetricName=\"InputTokenCount\" OR MetricName=\"OutputTokenCount\")', 'Sum', 60)")]),
+    # Bedrock: 답변 모델(추론 프로필 ID)과 임베딩 모델(지식 기반이 쓰는 ARN)만 그린다
+    metric(0, 15, "Bedrock 모델 호출 지연 (ms, 평균)", [
+        bedrock("InvocationLatency", GEN, "답변 Sonnet 4.6"), bedrock("InvocationLatency", EMB, "임베딩 Titan V2")], stat="Average"),
+    metric(8, 15, "Bedrock 호출 수, 스로틀, 오류", [
+        bedrock("Invocations", GEN, "답변 호출"), bedrock("Invocations", EMB, "임베딩 호출"),
+        bedrock("InvocationThrottles", GEN, "답변 스로틀"), bedrock("InvocationServerErrors", GEN, "답변 서버 오류")]),
+    metric(16, 15, "Bedrock 입력, 출력 토큰", [
+        bedrock("InputTokenCount", GEN, "답변 입력 토큰"), bedrock("OutputTokenCount", GEN, "답변 출력 토큰"),
+        bedrock("InputTokenCount", EMB, "임베딩 입력 토큰")]),
     # DynamoDB 대화 로그
     metric(0, 21, "DynamoDB 대화 로그 PutItem 지연 (ms)", [
         ["AWS/DynamoDB", "SuccessfulRequestLatency", "TableName", TABLE, "Operation", "PutItem", {"label": "PutItem 평균"}]],
@@ -121,10 +123,10 @@ w = [
          f"SOURCE '{LAMBDA_LOG}' | filter event = \"chat_ok\" or event = \"chat_error\" "
          "| stats count(*) as requests by event, stopReason", view="table", w=8),
     # Logs Insights
-    logs(0, 27, "/chat 단계별 처리 시간 (ms, 5분 단위)",
+    logs(0, 27, "/chat 단계별 처리 시간 (ms, 1분 단위)",
          f"SOURCE '{LAMBDA_LOG}' | filter event = \"chat_ok\" and stopReason != \"no_documents\" "
          "| fields totalMs - retrieveMs as generateMs "
-         "| stats avg(retrieveMs) as retrieve_avg, avg(generateMs) as generate_avg, pct(totalMs, 95) as total_p95 by bin(5m)",
+         "| stats avg(retrieveMs) as retrieve_avg, avg(generateMs) as generate_avg, pct(totalMs, 95) as total_p95 by bin(1m)",
          view="timeSeries"),
     logs(12, 27, "경로, 상태 코드별 요청 수 (액세스 로그)",
          f"SOURCE '{ACCESS_LOG}' | stats count(*) as requests, avg(responseLatency) as avg_ms, max(responseLatency) as max_ms "
