@@ -9,7 +9,8 @@ export AWS_DEFAULT_REGION="$REGION"
 echo "삭제 대상: CloudFront 배포($WEB_DIST_COMMENT), OAC, S3 $WEB_BUCKET,"
 echo "          지식 기반 $KB_NAME, S3 Vectors $VECTOR_BUCKET, IAM 역할 $KB_ROLE,"
 echo "          API $API_NAME, Lambda $LAMBDA_NAME, 로그 그룹, IAM 역할 $LAMBDA_ROLE,"
-echo "          DynamoDB $CHAT_TABLE, S3 $DOCS_BUCKET(모든 버전 포함)"
+echo "          DynamoDB $CHAT_TABLE, S3 $DOCS_BUCKET(모든 버전 포함),"
+echo "          대시보드 $DASHBOARD_NAME, 알람 $ALARM_PREFIX-*, 로그 그룹 $ACCESS_LOG_GROUP"
 read -r -p "정말 삭제할까요? (y/N) " ANSWER
 [ "$ANSWER" = "y" ] || { echo "취소"; exit 0; }
 
@@ -22,6 +23,12 @@ empty_bucket() {  # 버전 관리 버킷까지 비운다
     fi
   done
 }
+
+# 4주차: 대시보드, 알람, API 액세스 로그
+aws cloudwatch delete-dashboards --dashboard-names "$DASHBOARD_NAME" 2>/dev/null && echo "[CloudWatch] 대시보드 삭제" || true
+ALARMS=$(aws cloudwatch describe-alarms --alarm-name-prefix "$ALARM_PREFIX-" --query 'MetricAlarms[].AlarmName' --output text)
+if [ -n "$ALARMS" ]; then aws cloudwatch delete-alarms --alarm-names $ALARMS && echo "[CloudWatch] 알람 삭제: $ALARMS"; fi
+aws logs delete-log-group --log-group-name "$ACCESS_LOG_GROUP" 2>/dev/null && echo "[Logs] $ACCESS_LOG_GROUP 삭제" || true
 
 # 3주차: 웹(CloudFront는 끄고 배포 완료를 기다린 뒤 지운다)
 DIST_ID=$(aws cloudfront list-distributions --query "DistributionList.Items[?Comment=='$WEB_DIST_COMMENT'].Id | [0]" --output text)

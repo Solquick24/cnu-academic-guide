@@ -54,6 +54,28 @@ S3 cnu-guide-docs-<계정ID>/raw/*.pdf + *.metadata.json
 - 검색 결과가 없으면 모델을 부르지 않는다.
 - 지식 기반 역할(CnuGuide-KbRole)은 임베딩 모델 호출, raw/ 읽기, 이 인덱스 쓰기만 할 수 있다. Chat API 역할에는 이 지식 기반 검색과 지정한 추론 프로필 호출만 더했다.
 
+## 4주차 구현 범위 (모니터링과 운영 점검)
+
+```
+사용자 / traffic-test.py
+   |
+   v
+API Gateway HTTP API --(액세스 로그 JSON)--> CloudWatch Logs /aws/apigateway/cnu-guide-api
+   |   지표: Count, 4xx, 5xx, Latency, IntegrationLatency
+   v
+Lambda cnu-guide-chat-api --(chat_ok, chat_error JSON 로그)--> CloudWatch Logs /aws/lambda/cnu-guide-chat-api
+   |   지표: Invocations, Errors, Throttles, Duration, ConcurrentExecutions
+   |-- Bedrock Retrieve (임베딩) / Converse (답변)   지표: AWS/Bedrock ModelId별 호출 수, 지연, 토큰, 스로틀
+   '-- DynamoDB PutItem                              지표: SuccessfulRequestLatency, ConsumedWriteCapacityUnits
+
+CloudWatch 대시보드 CnuGuide-Operations : 위 지표 + Logs Insights 표(단계별 처리 시간, 상태 코드별 요청 수, 오류 목록)
+CloudWatch 알람 4개 : API 5xx, API 4xx 급증, Lambda 오류, Lambda 실행 시간 p95 20초 초과
+```
+
+- 액세스 로그의 status와 responseLatency는 숫자로 남겨 Logs Insights에서 바로 비교, 집계한다.
+- 알람은 알림 대상 없이 상태만 본다. 실제 운영에서는 SNS 주제(메일)를 연결한다.
+- traffic-test.py는 질문 세트, 동시 요청, 잘못된 요청, 순간 몰림(스로틀 확인) 네 단계로 요청을 보내고, 결과를 문서 버킷 ops/ 아래에 남긴다(지식 기반은 raw/만 읽는다).
+
 ## 다음 주차에 붙일 것
 
 - 장학 공지, 최신 학기 수강신청 계획 등 문서 추가와 EventBridge Scheduler 수집 Lambda

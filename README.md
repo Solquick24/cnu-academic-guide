@@ -5,7 +5,8 @@
 
 - 1주차: 서비스 기획과 아키텍처 설계 ([docs/architecture.md](docs/architecture.md))
 - 2주차: AWS 실행 환경, 저장소, 접근 권한 구성과 테스트 API 배포
-- 3주차: RAG MVP 구현 (지식 기반 검색, 답변 생성, 출처 표시 웹 화면) 및 디버깅 (현재)
+- 3주차: RAG MVP 구현 (지식 기반 검색, 답변 생성, 출처 표시 웹 화면) 및 디버깅
+- 4주차: 서비스 모니터링(CloudWatch 대시보드, API 액세스 로그, 알람)과 트래픽 시험, 운영 결과 분석 (현재)
 
 ## 동작 흐름
 
@@ -34,7 +35,10 @@ infra/check-models.sh                 [3주차] 리전에서 쓸 수 있는 Clau
 infra/deploy-api.sh                   Lambda 배포(RAG 권한, 환경 변수), API Gateway 연결
 infra/deploy-web.sh                   [3주차] 웹 버킷, CloudFront(OAC) 배포, API CORS 제한
 infra/smoke-test.sh                   대표 질문으로 API 확인
-infra/cleanup.sh                      2, 3주차 리소스 전체 삭제
+infra/setup-monitoring.sh             [4주차] API 액세스 로그, 알람 4개, CloudWatch 대시보드
+infra/traffic-test.py                 [4주차] 질문 세트, 동시 요청, 잘못된 요청, 순간 몰림 트래픽 시험
+tests/eval/questions.json             [4주차] 답변 품질 점검용 질문 세트 16개
+infra/cleanup.sh                      2~4주차 리소스 전체 삭제
 infra/policies/                       IAM 신뢰 정책, 최소 권한 인라인 정책
 tests/                                Lambda 단위 테스트 (AWS 접속 없이 실행)
 ```
@@ -54,6 +58,9 @@ tests/                                Lambda 단위 테스트 (AWS 접속 없이
 | 3 | IAM 역할 | CnuGuide-KbRole | 임베딩 모델 호출, raw/ 읽기, 벡터 인덱스 쓰기만 허용 |
 | 3 | S3 | cnu-guide-web-<계정ID> | 퍼블릭 차단, CloudFront OAC 읽기만 허용 |
 | 3 | CloudFront | 설명 cnu-guide-web | HTTPS 리디렉션, CachingOptimized, 기본 루트 index.html |
+| 4 | CloudWatch Logs | /aws/apigateway/cnu-guide-api | HTTP API 액세스 로그(JSON), 14일 보존 |
+| 4 | CloudWatch 알람 | CnuGuide-Api-5xx, Api-4xx-High, Lambda-Errors, Lambda-Duration-p95 | 5분 단위, 알림 대상 없음 |
+| 4 | CloudWatch 대시보드 | CnuGuide-Operations | API, Lambda, Bedrock, DynamoDB 지표와 Logs Insights 표 |
 
 ## 배포 방법 (AWS CloudShell)
 
@@ -68,6 +75,8 @@ chmod +x infra/*.sh
 ./infra/deploy-api.sh
 ./infra/deploy-web.sh
 ./infra/smoke-test.sh
+./infra/setup-monitoring.sh                      # 4주차 모니터링
+python3 infra/traffic-test.py --context --upload # 4주차 트래픽 시험
 ```
 
 ## API
